@@ -158,9 +158,77 @@ def build_daily():
     return rows, round(tot_act, 2), round(tot_bud, 2)
 
 
+# --- One year of monthly performance (penetration method, A.CRE-style) -----
+# Competitive-set annual averages; monthly seasonality; property penetration.
+# The budget is held at plan penetration so that variance isolates the pricing
+# story (soft weekend/shoulder pricing), not seasonality.
+MARKET = {"occupancy": 0.758, "adr": 173.60}  # tuned so plan penetration reproduces the budget base
+OCC_SEASON = [0.82, 0.85, 0.98, 1.05, 1.08, 1.10, 1.06, 1.05, 1.08, 1.07, 0.95, 0.91]
+ADR_SEASON = [0.90, 0.92, 0.98, 1.03, 1.06, 1.08, 1.05, 1.04, 1.07, 1.06, 0.98, 0.93]
+DAYS_2026 = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+BUDGET_MPI, BUDGET_ARI = 0.95, 1.00           # plan penetration
+ACTUAL_MPI = [0.92, 0.92, 0.95, 0.95, 0.96, 0.98, 0.95, 0.95, 0.98, 0.96, 0.95, 0.94]
+ACTUAL_ARI = [0.88, 0.89, 0.99, 1.00, 1.01, 1.02, 1.00, 1.00, 1.02, 1.01, 0.98, 0.96]
+
+
+def build_monthly(pnl, cap):
+    keys = HOTEL["keys"]
+    total_rev = pnl["total_operating_revenue"]
+    dept_ratio = pnl["total_departmental_expense"] / total_rev            # variable
+    mgmt_ratio = MGMT_FEE                                                 # variable
+    fixed_annual = (pnl["total_udoe"] + pnl["property_tax"]
+                    + pnl["insurance"] - pnl["non_operating_income"]
+                    + pnl["replacement_reserve"])                        # fixed
+    rooms_share = REV_MIX["rooms"]
+
+    def noi_for(occ, adr, days):
+        room_rev = keys * days * occ * adr
+        total_rev_m = room_rev / rooms_share
+        return room_rev, total_rev_m, total_rev_m * (1 - dept_ratio - mgmt_ratio) - fixed_annual / 12
+
+    # Per month: market line, actual (2026), and budget (also the prior-year baseline).
+    actual_noi, budget_noi, meta = [], [], []
+    for i in range(12):
+        days = DAYS_2026[i]
+        m_occ = MARKET["occupancy"] * OCC_SEASON[i]
+        m_adr = MARKET["adr"] * ADR_SEASON[i]
+        a_occ, a_adr = m_occ * ACTUAL_MPI[i], m_adr * ACTUAL_ARI[i]
+        b_occ, b_adr = m_occ * BUDGET_MPI, m_adr * BUDGET_ARI
+        room_rev, total_rev_m, a_noi = noi_for(a_occ, a_adr, days)
+        _, _, b_noi = noi_for(b_occ, b_adr, days)
+        actual_noi.append(a_noi)
+        budget_noi.append(b_noi)
+        meta.append((days, m_occ, m_adr, a_occ, a_adr, room_rev, total_rev_m))
+
+    # Trailing-twelve-month NOI: 2026 actuals replace prior-year budget months one by one.
+    rows = []
+    for i in range(12):
+        ttm_noi = sum(actual_noi[: i + 1]) + sum(budget_noi[i + 1:])
+        implied_value = ttm_noi / cap
+        days, m_occ, m_adr, a_occ, a_adr, room_rev, total_rev_m = meta[i]
+        m_revpar, revpar = m_occ * m_adr, a_occ * a_adr
+        rows.append({
+            "month": f"2026-{i+1:02d}", "days": days,
+            "market_occ": round(m_occ, 4), "market_adr": round(m_adr, 2),
+            "market_revpar": round(m_revpar, 2),
+            "occupancy": round(a_occ, 4), "adr": round(a_adr, 2),
+            "revpar": round(revpar, 2),
+            "mpi": round(a_occ / m_occ * 100, 1),
+            "ari": round(a_adr / m_adr * 100, 1),
+            "rgi": round(revpar / m_revpar * 100, 1),
+            "room_revenue": round(room_rev, 2),
+            "total_revenue": round(total_rev_m, 2),
+            "monthly_noi": round(actual_noi[i], 2),
+            "ttm_noi": round(ttm_noi, 2),
+            "implied_value": round(implied_value, 2),
+        })
+    return rows
+
+
 def main():
     pnl = build_annual_pnl()
     rows, month_act, month_bud = build_daily()
+    monthly = build_monthly(pnl, HOTEL["cap_rate"])
 
     noi = pnl["net_operating_income"]
     cap, flow = HOTEL["cap_rate"], HOTEL["flow_through"]
@@ -193,6 +261,10 @@ def main():
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
+    with (DATA / "monthly_performance.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(monthly[0].keys()))
+        w.writeheader()
+        w.writerows(monthly)
 
     print(f"Annual total revenue:   ${pnl['total_operating_revenue']:,.0f}")
     print(f"GOP ({pnl['gop_margin']*100:.1f}%):           ${pnl['gross_operating_profit']:,.0f}")
@@ -204,6 +276,10 @@ def main():
     print(f"Month variance:         ${month_var:,.0f}")
     print(f"Value impact:           ${value_impact:,.0f}")
     print(f"Implied value today:    ${implied_value:,.0f}")
+    print("-" * 40)
+    print("Monthly series (month: RGI, implied value):")
+    for m in monthly:
+        print(f"  {m['month']}  RGI {m['rgi']:5.1f}   value ${m['implied_value']:,.0f}")
 
 
 if __name__ == "__main__":
