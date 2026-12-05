@@ -1,10 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button } from "./Button";
 import { monthLabel } from "@/lib/format";
 
-/** Pick any day: previous and next day, a month list, and the days of that month. */
+/** Pick any day: a month list and the days of that month. */
 export function DatePicker({
   action,
   dates,
@@ -20,9 +19,6 @@ export function DatePicker({
   const month = current.slice(0, 7);
   const months = [...new Set(dates.map((d) => d.slice(0, 7)))];
   const days = dates.filter((d) => d.startsWith(month));
-  const i = dates.indexOf(current);
-  const prev = i > 0 ? dates[i - 1] : undefined;
-  const next = i >= 0 && i < dates.length - 1 ? dates[i + 1] : undefined;
 
   const select = "border border-foreground bg-background px-3 py-2.5 text-sm";
 
@@ -35,11 +31,6 @@ export function DatePicker({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      {prev ? (
-        <Button variant="secondary" href={`${action}?date=${prev}`}>
-          &larr; Previous
-        </Button>
-      ) : null}
       <label className="sr-only" htmlFor="month">
         Month
       </label>
@@ -60,11 +51,6 @@ export function DatePicker({
           </option>
         ))}
       </select>
-      {next ? (
-        <Button variant="secondary" href={`${action}?date=${next}`}>
-          Next &rarr;
-        </Button>
-      ) : null}
     </div>
   );
 }
