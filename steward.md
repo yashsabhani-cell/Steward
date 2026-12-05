@@ -50,7 +50,7 @@ Components: `ActionTitle`, `KpiTile`, `FinancialTable`, `TakeawayBox`, `FindingC
 
 ## Data (synthetic only)
 
-`scripts/generate_data.py` builds one 120-key hotel, Nov 2026: `data/daily_performance.csv`, `data/budget.json`, `data/hotel.json`, `data/valuation_bridge.json`. Planted story: strong weekend demand but soft weekend pricing → low RGI → ~$12,700 monthly shortfall → ~$1.14M value impact at the 8% cap rate. Regenerate with `python3 scripts/generate_data.py`.
+`scripts/generate_data.py` builds one 150-key hotel (Birchwood), Nov 2026, with a full annual USALI P&L modeled on a standard operating-statement structure (our own figures, nothing licensed copied). Outputs: `data/daily_performance.csv`, `data/budget.json`, `data/budget_pnl.json`, `data/hotel.json`, `data/valuation_bridge.json`. Base NOI ≈ $2.62M → base value ≈ $32.8M at the 8% cap rate. Planted story: strong weekend demand but soft weekend pricing → low RGI → ~$7,200 monthly shortfall → ~$646K value impact. Regenerate with `python3 scripts/generate_data.py`.
 
 ## Sponsor tools
 
@@ -76,7 +76,7 @@ Components: `ActionTitle`, `KpiTile`, `FinancialTable`, `TakeawayBox`, `FindingC
 
 1. Problem (20s): owners see performance monthly, never tied to value.
 2. Daily Flash (45s): today's headline and the weekend-pricing driver.
-3. The bridge (70s): the RGI gap becomes a ~$1.14M value impact; change the cap rate, watch value move.
+3. The bridge (70s): a ~$7,200 weekend-pricing miss becomes a ~$646K value impact; change the cap rate, watch value move.
 4. Value over time (25s): the month's implied-value line.
 5. Close (20s): "Every independent owner, with a daily, institutional read on what their hotel is worth."
 

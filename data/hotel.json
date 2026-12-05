@@ -1,11 +1,10 @@
 {
-  "name": "The Hungerford (illustrative)",
-  "keys": 120,
+  "name": "Birchwood Hotel (illustrative)",
+  "keys": 150,
   "segment": "Upscale select-service",
   "market": "Secondary U.S. metro",
   "reporting_month": "2026-11",
   "cap_rate": 0.08,
   "flow_through": 0.6,
-  "stabilized_annual_noi": 2314000,
-  "note": "Synthetic data for a hackathon demo. Not a real property."
+  "note": "Synthetic. USALI structure is an industry standard; all figures are our own."
 }

@@ -1,0 +1,25 @@
+{
+  "total_operating_revenue": 11497500.0,
+  "revenue": {
+    "rooms": 6898500.0,
+    "food": 2644425.0,
+    "beverage": 1034775.0,
+    "other_operated": 287437.5,
+    "business_center": 344925.0,
+    "misc_income": 287437.5
+  },
+  "total_departmental_expense": 4667985.0,
+  "departmental_income": 6829515.0,
+  "total_udoe": 2966355.0,
+  "gross_operating_profit": 3863160.0,
+  "management_fees": 402412.5,
+  "income_before_noie": 3460747.5,
+  "property_tax": 344925.0,
+  "insurance": 137970.0,
+  "non_operating_income": 103477.5,
+  "ebitda": 3081330.0,
+  "replacement_reserve": 459900.0,
+  "net_operating_income": 2621430.0,
+  "gop_margin": 0.336,
+  "noi_margin": 0.228
+}
