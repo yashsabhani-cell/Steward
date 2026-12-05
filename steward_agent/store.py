@@ -113,7 +113,8 @@ def list_dates(db=None) -> dict:
     dates = {r["date"] for name in DAILY_FILES if (DATA / name).exists() for r in _csv_rows(name)}
     source = "files"
     if db is not None:
-        stored = {d["_id"] for d in db.daily_performance.find({}, {"_id": 1})}
+        stored = {d["_id"] for name in ("daily_performance", "daily_history")
+                  for d in db[name].find({}, {"_id": 1})}
         if stored:
             dates |= stored
             source = "mongodb"
@@ -127,13 +128,14 @@ def list_dates(db=None) -> dict:
 
 def get_assumptions() -> dict:
     hotel = json.loads((DATA / "hotel.json").read_text())
-    base_noi, cap, flow = _assumptions(DATA)
+    base_noi, cap, flow, threshold = _assumptions(DATA)
     return {
         "hotel": {k: hotel[k] for k in ("name", "keys", "segment", "market", "reporting_month")},
         "base_noi": base_noi,
         "cap_rate": cap,
         "flow_through": flow,
         "annualize": DEFAULT_ANNUALIZE,
+        "escalation_threshold": threshold,
     }
 
 

@@ -50,10 +50,12 @@ def build_tools():
     """Define the SDK tools. Imported lazily so the module loads without the SDK."""
     from claude_agent_sdk import tool, create_sdk_mcp_server
 
-    @tool("get_daily_snapshot", "Get the computed scorecard and valuation bridge for a date (YYYY-MM-DD).",
-          {"date": str})
+    @tool("get_daily_snapshot",
+          "Get the computed scorecard and valuation bridge for a date (YYYY-MM-DD). "
+          "Optional `threshold` ($) overrides the owner's materiality threshold for flagging the day.",
+          {"date": str, "threshold": float})
     async def get_daily_snapshot(args):
-        snap = build_daily_snapshot(args["date"])
+        snap = build_daily_snapshot(args["date"], threshold=args.get("threshold"))
         return {"content": [{"type": "text", "text": json.dumps(_serialisable(snap))}]}
 
     @tool("save_flash", "Save the flash narrative you wrote for a date.",

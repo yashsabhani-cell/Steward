@@ -40,10 +40,11 @@ def _daily_rows(data_dir: Path) -> list[dict]:
     return sorted(rows, key=lambda r: r["date"])
 
 
-def _assumptions(data_dir: Path) -> tuple[float, float, float]:
+def _assumptions(data_dir: Path) -> tuple[float, float, float, float]:
     hotel = json.loads((data_dir / "hotel.json").read_text())
     pnl = json.loads((data_dir / "budget_pnl.json").read_text())
-    return pnl["net_operating_income"], hotel["cap_rate"], hotel["flow_through"]
+    threshold = hotel.get("escalation_threshold", 82000)
+    return pnl["net_operating_income"], hotel["cap_rate"], hotel["flow_through"], threshold
 
 
 def _driver(row: dict) -> str:
@@ -75,13 +76,15 @@ def _implied_value(rows: list[dict], base_noi: float, cap: float, flow: float,
 
 
 def build_daily_snapshot(date: str, data_dir: Path = DATA,
-                         threshold: float = 250_000.0,
+                         threshold: float | None = None,
                          cap_rate: float | None = None,
                          flow_through: float | None = None,
                          annualize: float | None = None) -> dict:
     """
     Build the daily_snapshots document for one date (YYYY-MM-DD).
-    `threshold` flags a day whose change in implied value is material.
+    `threshold` flags a day whose change in implied value is material. When None,
+    the owner's threshold from hotel.json is used; pass a value to override it
+    (for example, the figure the owner typed in the UI).
     `cap_rate`, `flow_through` and `annualize` override the assumptions (the
     owner changing them on the Valuation Bridge screen); the math is unchanged.
     """
@@ -89,7 +92,9 @@ def build_daily_snapshot(date: str, data_dir: Path = DATA,
     by_date = {r["date"]: r for r in rows}
     if date not in by_date:
         raise ValueError(f"no performance data for {date}")
-    base_noi, cap, flow = _assumptions(data_dir)
+    base_noi, cap, flow, owner_threshold = _assumptions(data_dir)
+    if threshold is None:
+        threshold = owner_threshold
     cap = cap_rate if cap_rate is not None else cap
     flow = flow_through if flow_through is not None else flow
     annualize = annualize if annualize is not None else DEFAULT_ANNUALIZE
@@ -138,6 +143,7 @@ def build_daily_snapshot(date: str, data_dir: Path = DATA,
         "day_value_impact": day_value_impact,
         "driver": _driver(by_date[date]),
         "flash": "",  # the agent fills this; fallback below if it does not
+        "threshold": threshold,  # the owner's materiality threshold applied
         "escalated": abs(day_value_impact) >= threshold,
         "created_at": datetime.now(timezone.utc),
     }

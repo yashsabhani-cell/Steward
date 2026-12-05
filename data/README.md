@@ -6,7 +6,7 @@ All synthetic, for the demo only. Two industry methods shape the structure, with
 
 No licensed figures are copied, no licensed workbook is committed, and no real STR, PMS or financial data is used. Regenerate with `python3 scripts/generate_data.py`.
 
-One illustrative 150-key upscale select-service hotel (Birchwood Hotel), 2026.
+One illustrative 150-key upscale select-service hotel (Birchwood Hotel). Today is 2026-12-05, so the data ends at the last complete reporting month, November; nothing is dated after 2026-12-04.
 
 | File | What it holds |
 | --- | --- |
@@ -14,8 +14,8 @@ One illustrative 150-key upscale select-service hotel (Birchwood Hotel), 2026.
 | `budget.json` | The flat daily budget line (occupancy 72%, ADR $175) the daily actuals are measured against |
 | `budget_pnl.json` | The full annual budget P&L (USALI): revenues, departmental and undistributed expenses, GOP, EBITDA, reserve, NOI |
 | `daily_performance.csv` | One month (November), 30 days: occupancy, ADR, RevPAR, comp RevPAR, RGI, variance vs budget |
-| `daily_history.csv` | The other eleven months of 2026, day by day, built from `monthly_performance.csv` so each month reconciles to its monthly row; the daily budget is that month's plan, flat across its days |
-| `monthly_performance.csv` | Twelve months: market vs property occ/ADR/RevPAR, MPI/ARI/RGI, room and total revenue, monthly NOI, trailing-12-month NOI, and implied value |
+| `daily_history.csv` | January to October, day by day, built from `monthly_performance.csv` so each month reconciles to its monthly row; the daily budget is that month's plan, flat across its days |
+| `monthly_performance.csv` | January–November (the complete months as of today, 2026-12-05): market vs property occ/ADR/RevPAR, MPI/ARI/RGI, room and total revenue, monthly NOI, trailing-12-month NOI, and implied value |
 | `valuation_bridge.json` | The worked bridge for the demo month: revenue variance → NOI impact → value impact → implied value |
 
 ## The base and the story

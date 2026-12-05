@@ -94,7 +94,7 @@ def test_series_cap_override_uses_core():
         alt = store.get_series(cap_rate=0.07)
     finally:
         store.get_db = real_get_db
-    assert len(base["months"]) == 12
+    assert len(base["months"]) == 11
     assert len(base["daily"]) == 30
     assert base["daily"][-1]["implied_value"] == 32121675.0
     assert alt["daily"][-1]["implied_value"] != base["daily"][-1]["implied_value"]
