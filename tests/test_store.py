@@ -70,6 +70,19 @@ def test_annualize_override_flows_through_bridge():
     assert got["snapshot"]["day_value_impact"] == base["snapshot"]["day_value_impact"] / 2
 
 
+def test_threshold_override_flags_day_and_keeps_saved_flash():
+    db = FakeDb()
+    store.save_flash("2026-11-14", "Words.", db=db, threshold=50_000)
+    assert db.daily_snapshots.docs["birchwood:2026-11-14"]["threshold"] == 50_000
+    default = store.get_snapshot("2026-11-14", db=db)
+    assert default["snapshot"]["threshold"] == 50_000  # the stored doc is returned as saved
+    hi = store.get_snapshot("2026-11-14", threshold=5_000_000, db=db)
+    lo = store.get_snapshot("2026-11-14", threshold=1, db=db)
+    assert hi["snapshot"]["escalated"] is False and lo["snapshot"]["escalated"] is True
+    assert hi["snapshot"]["flash"] == "Words." and hi["flash_saved"] is True
+    assert hi["applied"]["threshold"] == 5_000_000
+
+
 def test_local_fallback_when_no_mongo():
     real_get_db, real_path = store.get_db, store.LOCAL_FLASHES
     with tempfile.TemporaryDirectory() as tmp:

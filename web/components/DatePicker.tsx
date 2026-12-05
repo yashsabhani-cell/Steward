@@ -8,13 +8,16 @@ export function DatePicker({
   action,
   dates,
   current,
+  keep = "",
 }: {
   action: string;
   dates: string[];
   current: string;
+  /** Extra query string to carry across dates, e.g. "&threshold=50000". */
+  keep?: string;
 }) {
   const router = useRouter();
-  const go = (date: string) => router.push(`${action}?date=${date}`);
+  const go = (date: string) => router.push(`${action}?date=${date}${keep}`);
 
   const month = current.slice(0, 7);
   const months = [...new Set(dates.map((d) => d.slice(0, 7)))];

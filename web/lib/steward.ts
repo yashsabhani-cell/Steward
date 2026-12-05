@@ -49,12 +49,13 @@ export async function getDates(): Promise<DateListing> {
 
 export async function getSnapshot(
   date: string,
-  opts: { cap?: number; flow?: number; annualize?: number } = {},
+  opts: { cap?: number; flow?: number; annualize?: number; threshold?: number } = {},
 ): Promise<SnapshotResult> {
   const args = ["snapshot", date];
   if (opts.cap !== undefined) args.push("--cap", String(opts.cap));
   if (opts.flow !== undefined) args.push("--flow", String(opts.flow));
   if (opts.annualize !== undefined) args.push("--annualize", String(opts.annualize));
+  if (opts.threshold !== undefined) args.push("--threshold", String(opts.threshold));
   return call(args);
 }
 

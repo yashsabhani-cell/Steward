@@ -53,18 +53,26 @@ def build_tools():
     @tool("get_daily_snapshot",
           "Get the computed scorecard and valuation bridge for a date (YYYY-MM-DD). "
           "Optional `threshold` ($) overrides the owner's materiality threshold for flagging the day.",
-          {"date": str, "threshold": float})
+          {"type": "object",
+           "properties": {"date": {"type": "string"}, "threshold": {"type": "number"}},
+           "required": ["date"]})
     async def get_daily_snapshot(args):
         snap = build_daily_snapshot(args["date"], threshold=args.get("threshold"))
         return {"content": [{"type": "text", "text": json.dumps(_serialisable(snap))}]}
 
-    @tool("save_flash", "Save the flash narrative you wrote for a date.",
-          {"date": str, "flash": str})
+    @tool("save_flash",
+          "Save the flash narrative you wrote for a date. Pass the same `threshold` "
+          "you used with get_daily_snapshot, if you passed one.",
+          {"type": "object",
+           "properties": {"date": {"type": "string"}, "flash": {"type": "string"},
+                          "threshold": {"type": "number"}},
+           "required": ["date", "flash"]})
     async def save_flash(args):
         # Updates the day's daily_snapshots document in MongoDB (numbers are
         # rebuilt by steward_core; only the flash text comes from the model).
         try:
-            result = store.save_flash(args["date"], args["flash"])
+            result = store.save_flash(args["date"], args["flash"],
+                                      threshold=args.get("threshold"))
         except Exception as exc:
             return {"content": [{"type": "text", "text": f"Could not save flash: {exc}"}],
                     "is_error": True}

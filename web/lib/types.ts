@@ -29,6 +29,8 @@ export type Snapshot = {
   day_value_impact: number;
   driver: string;
   flash: string;
+  /** The owner's materiality threshold applied ($). */
+  threshold: number;
   escalated: boolean;
   created_at: string;
 };
@@ -39,6 +41,7 @@ export type Assumptions = {
   cap_rate: number;
   flow_through: number;
   annualize: number;
+  escalation_threshold: number;
 };
 
 export type SnapshotResult = {
@@ -47,7 +50,7 @@ export type SnapshotResult = {
   snapshot: Snapshot;
   assumptions: Assumptions;
   /** The assumptions this snapshot was computed with (the defaults unless the owner changed them). */
-  applied: { cap_rate: number; flow_through: number; annualize: number };
+  applied: { cap_rate: number; flow_through: number; annualize: number; threshold: number };
 };
 
 export type Series = {

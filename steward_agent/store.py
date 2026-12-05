@@ -75,7 +75,7 @@ def _local_flashes() -> dict:
         return {}
 
 
-def save_flash(date: str, flash: str, db=None) -> dict:
+def save_flash(date: str, flash: str, db=None, threshold: float | None = None) -> dict:
     """
     Store the agent's flash on the day's daily_snapshots document.
 
@@ -83,7 +83,7 @@ def save_flash(date: str, flash: str, db=None) -> dict:
     reconciles to the bridge; the model only supplies `flash`.
     Returns {"stored_in": "mongodb" | "local file", "id": ...}.
     """
-    snap = build_daily_snapshot(date)
+    snap = build_daily_snapshot(date, threshold=threshold)
     snap["flash"] = flash
     db = db if db is not None else get_db()
     if db is not None:
@@ -141,35 +141,37 @@ def get_assumptions() -> dict:
 
 def get_snapshot(date: str, cap_rate: float | None = None,
                  flow_through: float | None = None, annualize: float | None = None,
-                 db=None) -> dict:
+                 threshold: float | None = None, db=None) -> dict:
     """
-    The day's snapshot. With the owner's default assumptions, the stored
-    daily_snapshots document is returned if one exists (it carries the agent's
-    flash); otherwise, or with changed assumptions, it is built by steward_core.
+    The day's snapshot. With the owner's defaults, the stored daily_snapshots
+    document is returned if one exists (it carries the agent's flash); otherwise
+    it is built by steward_core. A changed threshold is rebuilt by steward_core
+    and keeps the stored flash; changed bridge assumptions are rebuilt and drop
+    it, because the flash quotes the default figures.
     """
-    overridden = any(v is not None for v in (cap_rate, flow_through, annualize))
-    if overridden:
+    bridge_override = any(v is not None for v in (cap_rate, flow_through, annualize))
+    if bridge_override:
         db = None
     elif db is None:
         db = get_db()
-    source = "files"
-    snap = None
-    if db is not None:
-        stored = db.daily_snapshots.find_one({"_id": f"{HOTEL_ID}:{date}"})
-        if stored:
-            snap, source = _jsonable(stored), "mongodb"
-    flash_saved = snap is not None
-    if snap is None:
-        snap = _jsonable(build_daily_snapshot(date, cap_rate=cap_rate, flow_through=flow_through,
-                                                 annualize=annualize))
-        local = _local_flashes().get(date)
-        if local and not overridden:
-            snap["flash"], flash_saved = local, True
+    stored = db.daily_snapshots.find_one({"_id": f"{HOTEL_ID}:{date}"}) if db is not None else None
+    source = "mongodb" if stored else "files"
+    saved_flash = stored["flash"] if stored else _local_flashes().get(date)
+
+    if stored and not bridge_override and threshold is None:
+        snap, flash_saved = _jsonable(stored), True
+    else:
+        snap = _jsonable(build_daily_snapshot(date, threshold=threshold, cap_rate=cap_rate,
+                                              flow_through=flow_through, annualize=annualize))
+        flash_saved = bool(saved_flash) and not bridge_override
+        if flash_saved:
+            snap["flash"] = saved_flash
     assumptions = get_assumptions()
     applied = {"cap_rate": snap["bridge"]["cap_rate"],
                "flow_through": snap["bridge"]["flow_through"],
-               "annualize": annualize if annualize is not None else assumptions["annualize"]}
-    return {"source": source, "flash_saved": flash_saved and not overridden,
+               "annualize": annualize if annualize is not None else assumptions["annualize"],
+               "threshold": snap["threshold"]}
+    return {"source": source, "flash_saved": flash_saved,
             "snapshot": snap, "assumptions": assumptions, "applied": applied}
 
 

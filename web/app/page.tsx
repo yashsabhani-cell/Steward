@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { TakeawayBox } from "@/components/TakeawayBox";
 import { index1, longDate, money, money2, pct1, signedMoney, signedMoney2 } from "@/lib/format";
 import { headline } from "@/lib/headline";
-import { strParam } from "@/lib/params";
+import { numParam, strParam } from "@/lib/params";
 import { getDates, getSnapshot } from "@/lib/steward";
 
 export default async function DailyFlash({
@@ -17,9 +17,11 @@ export default async function DailyFlash({
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
   const { dates, default: latest } = await getDates();
-  const asked = strParam((await searchParams).date);
+  const params = await searchParams;
+  const asked = strParam(params.date);
+  const threshold = numParam(params.threshold, 0, 1e9);
   const date = asked && dates.includes(asked) ? asked : latest;
-  const { snapshot: s, assumptions, source, flash_saved } = await getSnapshot(date);
+  const { snapshot: s, assumptions, source, flash_saved } = await getSnapshot(date, { threshold });
 
   const tone = s.day_value_impact >= 0 ? "favourable" : "unfavourable";
   // The snapshot's driver rule decides this, not the UI.
@@ -29,7 +31,12 @@ export default async function DailyFlash({
     <div className="space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <ActionTitle eyebrow={`Daily Flash \u00b7 ${longDate(s.date)}`}>{headline(s)}</ActionTitle>
-        <DatePicker action="/" dates={dates} current={date} />
+        <DatePicker
+          action="/"
+          dates={dates}
+          current={date}
+          keep={threshold === undefined ? "" : `&threshold=${threshold}`}
+        />
       </div>
 
       <TakeawayBox
@@ -49,7 +56,11 @@ export default async function DailyFlash({
             <p className="text-xs font-medium uppercase tracking-[0.14em] text-muted">
               Value impact of the day
             </p>
-            {s.escalated ? <StatusBadge tone="attention">Review</StatusBadge> : <StatusBadge>Within threshold</StatusBadge>}
+            {s.escalated ? (
+              <StatusBadge tone="attention">Escalated</StatusBadge>
+            ) : (
+              <StatusBadge>Within threshold</StatusBadge>
+            )}
           </div>
           <p
             className={`num mt-4 font-serif text-6xl font-light ${
@@ -58,7 +69,10 @@ export default async function DailyFlash({
           >
             {signedMoney(s.day_value_impact)}
           </p>
-          <p className="mt-2 text-sm text-muted">Change in estimated value since the previous day.</p>
+          <p className="mt-2 text-sm text-muted">
+            Change in estimated value since the previous day. Escalated when a day moves value by{" "}
+            {money(s.threshold)} or more.
+          </p>
           <dl className="num mt-6 grid grid-cols-3 gap-4 border-t border-rule pt-4 text-sm">
             <div>
               <dt className="text-xs uppercase tracking-wider text-muted">Month to date</dt>
@@ -130,6 +144,37 @@ export default async function DailyFlash({
           />
         </div>
       </section>
+
+      <form
+        action="/"
+        method="get"
+        className="flex flex-wrap items-end gap-3 border border-foreground p-5"
+      >
+        <input type="hidden" name="date" value={date} />
+        <label className="text-xs font-medium uppercase tracking-[0.12em] text-muted">
+          Escalation threshold ($)
+          <input
+            name="threshold"
+            type="number"
+            min={0}
+            step={1000}
+            defaultValue={s.threshold}
+            className="num mt-1 block w-40 border border-xl-input bg-xl-assumption px-2 py-2 text-right text-sm text-xl-input"
+          />
+        </label>
+        <Button type="submit" variant="secondary">
+          Apply
+        </Button>
+        {threshold !== undefined && (
+          <Button href={`/?date=${date}`} variant="secondary">
+            Reset to {money(assumptions.escalation_threshold)}
+          </Button>
+        )}
+        <p className="max-w-md text-xs text-muted">
+          A day is escalated to the owner when it moves estimated value by at least this amount.
+          Default {money(assumptions.escalation_threshold)}.
+        </p>
+      </form>
 
       <div className="flex flex-wrap items-center justify-between gap-4 border-t border-rule pt-6">
         <SourceNote source={source} />
