@@ -108,7 +108,7 @@ def _csv_rows(name: str) -> list[dict]:
 
 
 def list_dates(db=None) -> dict:
-    """All days available, plus `default`: the last day of the reporting month."""
+    """All days available, plus `default`: the latest day (the tracker opens on it)."""
     db = db if db is not None else get_db()
     dates = {r["date"] for name in DAILY_FILES if (DATA / name).exists() for r in _csv_rows(name)}
     source = "files"
@@ -120,9 +120,7 @@ def list_dates(db=None) -> dict:
             source = "mongodb"
     ordered = sorted(dates)
     reporting = json.loads((DATA / "hotel.json").read_text())["reporting_month"]
-    in_month = [d for d in ordered if d.startswith(reporting)]
-    return {"source": source, "dates": ordered,
-            "default": in_month[-1] if in_month else ordered[-1],
+    return {"source": source, "dates": ordered, "default": ordered[-1],
             "reporting_month": reporting}
 
 
@@ -203,6 +201,7 @@ def get_series(cap_rate: float | None = None, month: str | None = None, db=None)
         daily.append({"date": date, "implied_value": snap["bridge"]["implied_value"],
                       "day_value_impact": snap["day_value_impact"]})
     return {"source": source, "cap_rate": cap, "months": months,
+            "daily_months": sorted({d[:7] for d in listing["dates"]}),
             "month": month, "daily": daily}
 
 

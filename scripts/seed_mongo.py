@@ -13,7 +13,7 @@ Collections
 hotel                 1 doc   _id "birchwood"   profile + cap_rate + flow_through
 budget                1 doc   _id "2026"        daily budget line + annual USALI P&L
 daily_performance    30 docs  _id "2026-11-01"  one per day; `date` is a real date
-daily_history       304 docs  _id "2026-01-01"  January to October, one per day (same fields)
+daily_history       308 docs  _id "2026-01-01"  January to October plus December 1-4, one per day (same fields)
 monthly_performance  11 docs  _id "2026-01"     one per month; `month` is a real date
 valuation_bridge      1 doc   _id "2026-11"     the worked bridge for the demo month
 daily_snapshots       agent-written, one per hotel per day (schema below)

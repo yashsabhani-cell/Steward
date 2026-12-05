@@ -137,6 +137,7 @@ def day_type(d):
 # the last complete reporting month, November (2026-11-30). Nothing is dated
 # after 2026-12-04.
 LAST_DAY = dt.date(2026, 11, 30)
+DATA_END = dt.date(2026, 12, 4)  # last day with daily data: the tracker runs to yesterday
 REPORTING_MONTH = 11  # November: the reporting month used for the bridge
 
 
@@ -182,7 +183,7 @@ ACTUAL_MPI = [0.92, 0.92, 0.95, 0.95, 0.96, 0.98, 0.95, 0.95, 0.98, 0.96, 0.95, 
 ACTUAL_ARI = [0.88, 0.89, 0.99, 1.00, 1.01, 1.02, 1.00, 1.00, 1.02, 1.01, 0.98, 0.96]
 
 
-def build_monthly(pnl, cap):
+def build_monthly(pnl, cap, complete_only=True):
     keys = HOTEL["keys"]
     total_rev = pnl["total_operating_revenue"]
     dept_ratio = pnl["total_departmental_expense"] / total_rev            # variable
@@ -235,14 +236,17 @@ def build_monthly(pnl, cap):
         })
     # Today is 2026-12-05; December is not yet a complete month, so the value
     # line ends at November. (TTM math still uses all 12 months internally.)
-    return rows[:11]
+    return rows[:11] if complete_only else rows
 
 
 # --- Daily history: the other eleven months, day by day ---------------------
 def build_daily_history(monthly):
     """
-    Daily rows for every month except the reporting month, so the Daily Flash can
-    open any day of 2026. Each month is built from its monthly_performance row:
+    Daily rows for every day outside the reporting month, up to DATA_END
+    (2026-12-04), so the Daily Flash can open any day of the year so far, including
+    the first days of the current month. `monthly` is the full twelve-month series
+    (December is not published as a month, but its first days are tracked daily).
+    Each month is built from its monthly row:
     the day-type shape (weekend full but underpriced, Sunday shoulder) comes from
     the reporting month, then occupancy, ADR and comp RevPAR are scaled so the
     month reconciles to the monthly row. The daily budget is the month's plan
@@ -274,6 +278,8 @@ def build_daily_history(monthly):
         rev_b = round(keys * (m["market_occ"] * BUDGET_MPI) * (m["market_adr"] * BUDGET_ARI), 2)
         revpar_b = round(rev_b / keys, 2)
         for d, t, n, a, c in zip(dates, types, sold, adr, comp):
+            if d > DATA_END:  # scaled over the whole month, published only to DATA_END
+                continue
             rev_a = round(n * a, 2)
             revpar_a = round(rev_a / keys, 2)
             rows.append({
@@ -291,7 +297,7 @@ def main():
     pnl = build_annual_pnl()
     rows, month_act, month_bud = build_daily()
     monthly = build_monthly(pnl, HOTEL["cap_rate"])
-    history = build_daily_history(monthly)
+    history = build_daily_history(build_monthly(pnl, HOTEL["cap_rate"], complete_only=False))
 
     noi = pnl["net_operating_income"]
     cap, flow = HOTEL["cap_rate"], HOTEL["flow_through"]

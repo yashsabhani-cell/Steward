@@ -63,6 +63,8 @@ export type Series = {
     ttm_noi: number;
     implied_value: number;
   }[];
+  /** Months that have daily data, for the day-by-day chart. */
+  daily_months: string[];
   month: string;
   daily: { date: string; implied_value: number; day_value_impact: number }[];
 };

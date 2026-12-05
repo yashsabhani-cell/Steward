@@ -14,7 +14,7 @@ One illustrative 150-key upscale select-service hotel (Birchwood Hotel). Today i
 | `budget.json` | The flat daily budget line (occupancy 72%, ADR $175) the daily actuals are measured against |
 | `budget_pnl.json` | The full annual budget P&L (USALI): revenues, departmental and undistributed expenses, GOP, EBITDA, reserve, NOI |
 | `daily_performance.csv` | One month (November), 30 days: occupancy, ADR, RevPAR, comp RevPAR, RGI, variance vs budget |
-| `daily_history.csv` | January to October, day by day, built from `monthly_performance.csv` so each month reconciles to its monthly row; the daily budget is that month's plan, flat across its days |
+| `daily_history.csv` | Every other tracked day: January to October, plus December 1 to 4 (the data ends 2026-12-04), day by day, built from `monthly_performance.csv` so each month reconciles to its monthly row; the daily budget is that month's plan, flat across its days |
 | `monthly_performance.csv` | January–November (the complete months as of today, 2026-12-05): market vs property occ/ADR/RevPAR, MPI/ARI/RGI, room and total revenue, monthly NOI, trailing-12-month NOI, and implied value |
 | `valuation_bridge.json` | The worked bridge for the demo month: revenue variance → NOI impact → value impact → implied value |
 

@@ -107,9 +107,9 @@ export default async function ValueOverTime({
               defaultValue={series.month}
               className="border border-foreground bg-background px-3 py-2.5 text-sm"
             >
-              {months.map((m) => (
-                <option key={m.month} value={m.month}>
-                  {monthLabel(m.month)}
+              {series.daily_months.map((m) => (
+                <option key={m} value={m}>
+                  {monthLabel(m)}
                 </option>
               ))}
             </select>
