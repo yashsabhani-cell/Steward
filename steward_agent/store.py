@@ -19,7 +19,7 @@ from pathlib import Path
 
 from steward_core import value_from_noi
 
-from .snapshot import DATA, HOTEL_ID, ROOT, build_daily_snapshot, _assumptions
+from .snapshot import DATA, DEFAULT_ANNUALIZE, HOTEL_ID, ROOT, build_daily_snapshot, _assumptions
 
 LOCAL_FLASHES = ROOT / ".local" / "flashes.json"
 _client = None
@@ -124,18 +124,19 @@ def get_assumptions() -> dict:
         "base_noi": base_noi,
         "cap_rate": cap,
         "flow_through": flow,
-        "annualize": 12,
+        "annualize": DEFAULT_ANNUALIZE,
     }
 
 
 def get_snapshot(date: str, cap_rate: float | None = None,
-                 flow_through: float | None = None, db=None) -> dict:
+                 flow_through: float | None = None, annualize: float | None = None,
+                 db=None) -> dict:
     """
     The day's snapshot. With the owner's default assumptions, the stored
     daily_snapshots document is returned if one exists (it carries the agent's
     flash); otherwise, or with changed assumptions, it is built by steward_core.
     """
-    overridden = cap_rate is not None or flow_through is not None
+    overridden = any(v is not None for v in (cap_rate, flow_through, annualize))
     if overridden:
         db = None
     elif db is None:
@@ -148,12 +149,17 @@ def get_snapshot(date: str, cap_rate: float | None = None,
             snap, source = _jsonable(stored), "mongodb"
     flash_saved = snap is not None
     if snap is None:
-        snap = _jsonable(build_daily_snapshot(date, cap_rate=cap_rate, flow_through=flow_through))
+        snap = _jsonable(build_daily_snapshot(date, cap_rate=cap_rate, flow_through=flow_through,
+                                                 annualize=annualize))
         local = _local_flashes().get(date)
         if local and not overridden:
             snap["flash"], flash_saved = local, True
+    assumptions = get_assumptions()
+    applied = {"cap_rate": snap["bridge"]["cap_rate"],
+               "flow_through": snap["bridge"]["flow_through"],
+               "annualize": annualize if annualize is not None else assumptions["annualize"]}
     return {"source": source, "flash_saved": flash_saved and not overridden,
-            "snapshot": snap, "assumptions": get_assumptions()}
+            "snapshot": snap, "assumptions": assumptions, "applied": applied}
 
 
 def get_series(cap_rate: float | None = None, db=None) -> dict:

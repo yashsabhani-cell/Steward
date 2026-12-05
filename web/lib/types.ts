@@ -46,6 +46,8 @@ export type SnapshotResult = {
   flash_saved: boolean;
   snapshot: Snapshot;
   assumptions: Assumptions;
+  /** The assumptions this snapshot was computed with (the defaults unless the owner changed them). */
+  applied: { cap_rate: number; flow_through: number; annualize: number };
 };
 
 export type Series = {

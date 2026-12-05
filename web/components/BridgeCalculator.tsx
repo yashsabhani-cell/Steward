@@ -18,15 +18,24 @@ export function BridgeCalculator({ initial }: { initial: SnapshotResult }) {
   const [data, setData] = useState(initial);
   const [capPct, setCapPct] = useState(String(Number((defaults.cap_rate * 100).toFixed(4))));
   const [flow, setFlow] = useState(String(defaults.flow_through));
+  const [annual, setAnnual] = useState(String(defaults.annualize));
   const [fetchError, setFetchError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const first = useRef(true);
 
   const cap = Number(capPct) / 100;
   const f = Number(flow);
+  const n = Number(annual);
   const invalid =
-    capPct === "" || flow === "" || !(cap >= 0.01 && cap <= 0.5) || !(f >= 0 && f <= 1);
-  const error = invalid ? "Cap rate must be 1% to 50% and flow-through 0 to 1." : fetchError;
+    capPct === "" ||
+    flow === "" ||
+    annual === "" ||
+    !(cap >= 0.01 && cap <= 0.5) ||
+    !(f >= 0 && f <= 1) ||
+    !(n > 0 && n <= 365);
+  const error = invalid
+    ? "Cap rate must be 1% to 50%, flow-through 0 to 1, and the annualisation factor above 0 up to 365."
+    : fetchError;
 
   useEffect(() => {
     if (first.current) {
@@ -38,7 +47,7 @@ export function BridgeCalculator({ initial }: { initial: SnapshotResult }) {
     const timer = setTimeout(async () => {
       setPending(true);
       try {
-        const res = await fetch(`/api/snapshot?date=${date}&cap=${cap}&flow=${f}`, {
+        const res = await fetch(`/api/snapshot?date=${date}&cap=${cap}&flow=${f}&annualize=${n}`, {
           signal: ctl.signal,
         });
         const body = await res.json();
@@ -55,22 +64,46 @@ export function BridgeCalculator({ initial }: { initial: SnapshotResult }) {
       clearTimeout(timer);
       ctl.abort();
     };
-  }, [cap, f, invalid, date]);
+  }, [cap, f, n, invalid, date]);
 
   const reset = () => {
     setCapPct(String(Number((defaults.cap_rate * 100).toFixed(4))));
     setFlow(String(defaults.flow_through));
+    setAnnual(String(defaults.annualize));
   };
 
   const { snapshot: s, assumptions: a } = data;
-  const changed = s.bridge.cap_rate !== defaults.cap_rate || s.bridge.flow_through !== defaults.flow_through;
+  const { applied } = data;
+  const changed =
+    applied.cap_rate !== defaults.cap_rate ||
+    applied.flow_through !== defaults.flow_through ||
+    applied.annualize !== defaults.annualize;
 
   const rows: FinancialRow[] = [
     { label: "Rooms revenue, month to date: actual", value: money(s.mtd.rooms_revenue_actual), kind: "link", source: "Daily Flash, daily_performance" },
     { label: "Rooms revenue, month to date: budget", value: money(s.mtd.rooms_revenue_budget), kind: "input", source: "budget.json" },
     { label: "Revenue variance to budget, month to date", value: accounting(s.mtd.rooms_revenue_variance), kind: "formula", weight: "subtotal", source: "actual less budget" },
-    { label: "Annualisation factor", value: `\u00d7 ${a.annualize}`, kind: "assumption", source: "one month to one year" },
-    { label: "Annualised revenue variance", value: accounting(s.bridge.annualized_revenue_variance), kind: "formula", weight: "subtotal", source: "variance \u00d7 12" },
+    {
+      label: "Annualisation factor",
+      value: (
+        <span className="inline-flex items-center gap-1">
+          <span aria-hidden>{"\u00d7"}</span>
+          <input
+            aria-label="Annualisation factor"
+            className={INPUT}
+            type="number"
+            min={1}
+            max={365}
+            step={1}
+            value={annual}
+            onChange={(e) => setAnnual(e.target.value)}
+          />
+        </span>
+      ),
+      kind: "assumption",
+      source: "periods per year; 12 turns one month into a year (editable)",
+    },
+    { label: "Annualised revenue variance", value: accounting(s.bridge.annualized_revenue_variance), kind: "formula", weight: "subtotal", source: "variance \u00d7 annualisation factor" },
     {
       label: "Flow-through to NOI",
       value: (

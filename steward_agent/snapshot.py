@@ -23,6 +23,7 @@ from steward_core import score_day, month_to_date, run_bridge
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 HOTEL_ID = "birchwood"
+DEFAULT_ANNUALIZE = 12  # one reporting month to one year
 
 
 def _daily_rows(data_dir: Path) -> list[dict]:
@@ -58,20 +59,22 @@ def _fallback_flash(snap: dict) -> str:
             f"value by ${abs(vi):,.0f}.")
 
 
-def _implied_value(rows: list[dict], base_noi: float, cap: float, flow: float) -> float:
+def _implied_value(rows: list[dict], base_noi: float, cap: float, flow: float,
+                   annualize: float = DEFAULT_ANNUALIZE) -> float:
     mtd = month_to_date(rows)
-    return run_bridge(base_noi, mtd["revenue_variance"], cap, flow, annualize=12).implied_value
+    return run_bridge(base_noi, mtd["revenue_variance"], cap, flow, annualize=annualize).implied_value
 
 
 def build_daily_snapshot(date: str, data_dir: Path = DATA,
                          threshold: float = 250_000.0,
                          cap_rate: float | None = None,
-                         flow_through: float | None = None) -> dict:
+                         flow_through: float | None = None,
+                         annualize: float | None = None) -> dict:
     """
     Build the daily_snapshots document for one date (YYYY-MM-DD).
     `threshold` flags a day whose change in implied value is material.
-    `cap_rate` and `flow_through` override the hotel's assumptions (the owner
-    changing them on the Valuation Bridge screen); the math is unchanged.
+    `cap_rate`, `flow_through` and `annualize` override the assumptions (the
+    owner changing them on the Valuation Bridge screen); the math is unchanged.
     """
     rows = _daily_rows(data_dir)
     by_date = {r["date"]: r for r in rows}
@@ -80,6 +83,7 @@ def build_daily_snapshot(date: str, data_dir: Path = DATA,
     base_noi, cap, flow = _assumptions(data_dir)
     cap = cap_rate if cap_rate is not None else cap
     flow = flow_through if flow_through is not None else flow
+    annualize = annualize if annualize is not None else DEFAULT_ANNUALIZE
 
     ordered = sorted(rows, key=lambda r: r["date"])
     upto = [r for r in ordered if r["date"] <= date]
@@ -87,9 +91,9 @@ def build_daily_snapshot(date: str, data_dir: Path = DATA,
 
     day = score_day(by_date[date])
     mtd = month_to_date(upto)
-    bridge = run_bridge(base_noi, mtd["revenue_variance"], cap, flow, annualize=12)
+    bridge = run_bridge(base_noi, mtd["revenue_variance"], cap, flow, annualize=annualize)
 
-    prior_value = (_implied_value(prior, base_noi, cap, flow)
+    prior_value = (_implied_value(prior, base_noi, cap, flow, annualize)
                    if prior else bridge.base_value)
     day_value_impact = round(bridge.implied_value - prior_value, 2)
 

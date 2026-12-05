@@ -55,6 +55,21 @@ def test_get_snapshot_returns_stored_flash_then_overrides_recompute():
     assert alt["snapshot"]["bridge"]["value_impact"] == -243200.0
 
 
+def test_annualize_override_flows_through_bridge():
+    real_get_db = store.get_db
+    store.get_db = lambda: None
+    try:
+        got = store.get_snapshot("2026-11-14", annualize=6)
+        base = store.get_snapshot("2026-11-14")
+    finally:
+        store.get_db = real_get_db
+    assert got["applied"]["annualize"] == 6 and base["applied"]["annualize"] == 12
+    b = got["snapshot"]["bridge"]
+    assert b["annualized_revenue_variance"] == -3040.0 * 6
+    assert b["value_impact"] == base["snapshot"]["bridge"]["value_impact"] / 2
+    assert got["snapshot"]["day_value_impact"] == base["snapshot"]["day_value_impact"] / 2
+
+
 def test_local_fallback_when_no_mongo():
     real_get_db, real_path = store.get_db, store.LOCAL_FLASHES
     with tempfile.TemporaryDirectory() as tmp:
