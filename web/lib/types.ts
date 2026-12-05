@@ -60,5 +60,14 @@ export type Series = {
     ttm_noi: number;
     implied_value: number;
   }[];
+  month: string;
   daily: { date: string; implied_value: number; day_value_impact: number }[];
+};
+
+export type DateListing = {
+  source: "mongodb" | "files";
+  dates: string[];
+  /** Last day of the reporting month: where the app opens. */
+  default: string;
+  reporting_month: string;
 };

@@ -3,7 +3,7 @@ import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { promisify } from "node:util";
-import type { Series, SnapshotResult } from "./types";
+import type { DateListing, Series, SnapshotResult } from "./types";
 
 const run = promisify(execFile);
 
@@ -43,7 +43,7 @@ async function call<T>(args: string[]): Promise<T> {
   }
 }
 
-export async function getDates(): Promise<{ source: string; dates: string[] }> {
+export async function getDates(): Promise<DateListing> {
   return call(["dates"]);
 }
 
@@ -58,6 +58,9 @@ export async function getSnapshot(
   return call(args);
 }
 
-export async function getSeries(cap?: number): Promise<Series> {
-  return call(cap === undefined ? ["series"] : ["series", "--cap", String(cap)]);
+export async function getSeries(cap?: number, month?: string): Promise<Series> {
+  const args = ["series"];
+  if (cap !== undefined) args.push("--cap", String(cap));
+  if (month !== undefined) args.push("--month", month);
+  return call(args);
 }

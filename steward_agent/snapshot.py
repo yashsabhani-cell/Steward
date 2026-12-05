@@ -26,9 +26,18 @@ HOTEL_ID = "birchwood"
 DEFAULT_ANNUALIZE = 12  # one reporting month to one year
 
 
+DAILY_FILES = ("daily_performance.csv", "daily_history.csv")
+
+
 def _daily_rows(data_dir: Path) -> list[dict]:
-    with (data_dir / "daily_performance.csv").open() as f:
-        return list(csv.DictReader(f))
+    """Every day we have: the reporting month plus the rest of the year."""
+    rows = []
+    for name in DAILY_FILES:
+        path = data_dir / name
+        if path.exists():
+            with path.open() as f:
+                rows.extend(csv.DictReader(f))
+    return sorted(rows, key=lambda r: r["date"])
 
 
 def _assumptions(data_dir: Path) -> tuple[float, float, float]:
@@ -85,8 +94,9 @@ def build_daily_snapshot(date: str, data_dir: Path = DATA,
     flow = flow_through if flow_through is not None else flow
     annualize = annualize if annualize is not None else DEFAULT_ANNUALIZE
 
-    ordered = sorted(rows, key=lambda r: r["date"])
-    upto = [r for r in ordered if r["date"] <= date]
+    # The bridge is month to date: only this month's days up to the date count.
+    month = date[:7]
+    upto = [r for r in rows if r["date"][:7] == month and r["date"] <= date]
     prior = upto[:-1]
 
     day = score_day(by_date[date])

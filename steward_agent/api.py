@@ -4,7 +4,7 @@ steward_core and never from the UI.
 
     python3 -m steward_agent.api dates
     python3 -m steward_agent.api snapshot 2026-11-14 [--cap 0.08] [--flow 0.6] [--annualize 12]
-    python3 -m steward_agent.api series [--cap 0.08]
+    python3 -m steward_agent.api series [--cap 0.08] [--month 2026-03]
 
 Prints one JSON object on stdout. On error prints {"error": ...} and exits 1.
 """
@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 
 from . import store
@@ -29,6 +30,7 @@ def main(argv: list[str] | None = None) -> int:
     snap.add_argument("--annualize", type=float)
     series = sub.add_parser("series")
     series.add_argument("--cap", type=float)
+    series.add_argument("--month", help="YYYY-MM for the day-by-day line (default: reporting month)")
     args = parser.parse_args(argv)
 
     try:
@@ -45,7 +47,9 @@ def main(argv: list[str] | None = None) -> int:
         else:
             if args.cap is not None and not 0 < args.cap < 1:
                 raise ValueError("cap rate must be between 0 and 1")
-            out = store.get_series(args.cap)
+            if args.month is not None and not re.fullmatch(r"\d{4}-\d{2}", args.month):
+                raise ValueError("month must be YYYY-MM")
+            out = store.get_series(args.cap, args.month)
     except Exception as exc:  # surfaced to the UI as a readable message
         print(json.dumps({"error": str(exc)}))
         return 1

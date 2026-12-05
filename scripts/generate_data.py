@@ -10,7 +10,8 @@ synthetic. No licensed figures are copied; no real STR/PMS/financial data is use
 
 Run:  python3 scripts/generate_data.py
 Writes: data/hotel.json, data/budget.json, data/budget_pnl.json,
-        data/daily_performance.csv, data/valuation_bridge.json
+        data/daily_performance.csv, data/daily_history.csv,
+        data/monthly_performance.csv, data/valuation_bridge.json
 """
 
 import csv
@@ -225,10 +226,60 @@ def build_monthly(pnl, cap):
     return rows
 
 
+# --- Daily history: the other eleven months, day by day ---------------------
+def build_daily_history(monthly):
+    """
+    Daily rows for every month except the reporting month, so the Daily Flash can
+    open any day of 2026. Each month is built from its monthly_performance row:
+    the day-type shape (weekend full but underpriced, Sunday shoulder) comes from
+    the reporting month, then occupancy, ADR and comp RevPAR are scaled so the
+    month reconciles to the monthly row. The daily budget is the month's plan
+    (plan penetration of the market line), flat across the month's days.
+    """
+    keys = HOTEL["keys"]
+    nov, _, _ = build_daily()
+    nov_sold = sum(r["rooms_sold"] for r in nov)
+    nov_occ = nov_sold / (keys * len(nov))
+    nov_adr = sum(r["rooms_revenue"] for r in nov) / nov_sold
+    occ_f = {t: ACTUAL[t]["occupancy"] / nov_occ for t in ACTUAL}
+    adr_f = {t: ACTUAL[t]["adr"] / nov_adr for t in ACTUAL}
+    comp_f = {"weekday": 1.0, "sunday": 1.0,
+              "weekend": COMP_REVPAR["weekend"] / COMP_REVPAR["weekday"]}
+
+    rows = []
+    for i, m in enumerate(monthly):
+        if m["month"] == HOTEL["reporting_month"]:
+            continue
+        dates = [dt.date(2026, i + 1, n + 1) for n in range(m["days"])]
+        types = [day_type(d) for d in dates]
+        sold = [min(keys, round(keys * m["occupancy"] * occ_f[t])) for t in types]
+        raw_adr = [m["adr"] * adr_f[t] for t in types]
+        adr_scale = m["room_revenue"] / sum(n * a for n, a in zip(sold, raw_adr))
+        adr = [round(a * adr_scale, 2) for a in raw_adr]
+        raw_comp = [m["market_revpar"] * comp_f[t] for t in types]
+        comp_scale = m["market_revpar"] * m["days"] / sum(raw_comp)
+        comp = [round(c * comp_scale, 2) for c in raw_comp]
+        rev_b = round(keys * (m["market_occ"] * BUDGET_MPI) * (m["market_adr"] * BUDGET_ARI), 2)
+        revpar_b = round(rev_b / keys, 2)
+        for d, t, n, a, c in zip(dates, types, sold, adr, comp):
+            rev_a = round(n * a, 2)
+            revpar_a = round(rev_a / keys, 2)
+            rows.append({
+                "date": d.isoformat(), "day_type": t, "rooms_available": keys,
+                "rooms_sold": n, "occupancy": round(n / keys, 4),
+                "adr": a, "revpar": revpar_a, "rooms_revenue": rev_a,
+                "budget_revpar": revpar_b, "budget_rooms_revenue": rev_b,
+                "comp_revpar": c, "rgi": round(revpar_a / c * 100, 1),
+                "revpar_var_vs_budget": round(revpar_a - revpar_b, 2),
+            })
+    return rows
+
+
 def main():
     pnl = build_annual_pnl()
     rows, month_act, month_bud = build_daily()
     monthly = build_monthly(pnl, HOTEL["cap_rate"])
+    history = build_daily_history(monthly)
 
     noi = pnl["net_operating_income"]
     cap, flow = HOTEL["cap_rate"], HOTEL["flow_through"]
@@ -261,6 +312,10 @@ def main():
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
         w.writeheader()
         w.writerows(rows)
+    with (DATA / "daily_history.csv").open("w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(history[0].keys()))
+        w.writeheader()
+        w.writerows(history)
     with (DATA / "monthly_performance.csv").open("w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(monthly[0].keys()))
         w.writeheader()

@@ -19,7 +19,7 @@ from pathlib import Path
 
 from steward_core import value_from_noi
 
-from .snapshot import DATA, DEFAULT_ANNUALIZE, HOTEL_ID, ROOT, build_daily_snapshot, _assumptions
+from .snapshot import DAILY_FILES, DATA, DEFAULT_ANNUALIZE, HOTEL_ID, ROOT, build_daily_snapshot, _assumptions
 
 LOCAL_FLASHES = ROOT / ".local" / "flashes.json"
 _client = None
@@ -108,12 +108,21 @@ def _csv_rows(name: str) -> list[dict]:
 
 
 def list_dates(db=None) -> dict:
+    """All days available, plus `default`: the last day of the reporting month."""
     db = db if db is not None else get_db()
+    dates = {r["date"] for name in DAILY_FILES if (DATA / name).exists() for r in _csv_rows(name)}
+    source = "files"
     if db is not None:
-        dates = sorted(d["_id"] for d in db.daily_performance.find({}, {"_id": 1}))
-        if dates:
-            return {"source": "mongodb", "dates": dates}
-    return {"source": "files", "dates": sorted(r["date"] for r in _csv_rows("daily_performance.csv"))}
+        stored = {d["_id"] for d in db.daily_performance.find({}, {"_id": 1})}
+        if stored:
+            dates |= stored
+            source = "mongodb"
+    ordered = sorted(dates)
+    reporting = json.loads((DATA / "hotel.json").read_text())["reporting_month"]
+    in_month = [d for d in ordered if d.startswith(reporting)]
+    return {"source": source, "dates": ordered,
+            "default": in_month[-1] if in_month else ordered[-1],
+            "reporting_month": reporting}
 
 
 def get_assumptions() -> dict:
@@ -162,10 +171,10 @@ def get_snapshot(date: str, cap_rate: float | None = None,
             "snapshot": snap, "assumptions": assumptions, "applied": applied}
 
 
-def get_series(cap_rate: float | None = None, db=None) -> dict:
+def get_series(cap_rate: float | None = None, month: str | None = None, db=None) -> dict:
     """
-    Trailing-12-month NOI and implied value by month, plus the reporting
-    month's running implied value by day. A changed cap rate re-capitalises
+    Trailing-12-month NOI and implied value by month, plus a month's
+    running implied value by day. A changed cap rate re-capitalises
     through steward_core (value_from_noi for months, the bridge for days).
     """
     db = db if db is not None else get_db()
@@ -182,12 +191,15 @@ def get_series(cap_rate: float | None = None, db=None) -> dict:
         value = r["implied_value"] if cap_rate is None else value_from_noi(r["ttm_noi"], cap)
         months.append({"month": str(r["month"])[:7], "rgi": r["rgi"], "monthly_noi": r["monthly_noi"],
                        "ttm_noi": r["ttm_noi"], "implied_value": value})
+    listing = list_dates(db)
+    month = month or listing["reporting_month"]
     daily = []
-    for date in list_dates(db)["dates"]:
+    for date in (d for d in listing["dates"] if d.startswith(month)):
         snap = build_daily_snapshot(date, cap_rate=cap_rate)
         daily.append({"date": date, "implied_value": snap["bridge"]["implied_value"],
                       "day_value_impact": snap["day_value_impact"]})
-    return {"source": source, "cap_rate": cap, "months": months, "daily": daily}
+    return {"source": source, "cap_rate": cap, "months": months,
+            "month": month, "daily": daily}
 
 
 def _num(value):

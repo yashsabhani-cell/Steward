@@ -5,7 +5,7 @@ import { LineChart } from "@/components/LineChart";
 import { SourceNote } from "@/components/SourceNote";
 import { TakeawayBox } from "@/components/TakeawayBox";
 import { index1, millions, money, monthLabel, pct2 } from "@/lib/format";
-import { numParam } from "@/lib/params";
+import { numParam, strParam } from "@/lib/params";
 import { getSeries } from "@/lib/steward";
 
 export default async function ValueOverTime({
@@ -13,8 +13,10 @@ export default async function ValueOverTime({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const cap = numParam((await searchParams).cap, 0.01, 0.5);
-  const series = await getSeries(cap);
+  const params = await searchParams;
+  const cap = numParam(params.cap, 0.01, 0.5);
+  const askedMonth = strParam(params.month);
+  const series = await getSeries(cap, askedMonth && /^\d{4}-\d{2}$/.test(askedMonth) ? askedMonth : undefined);
   const { months, daily } = series;
 
   const byValue = [...months].sort((a, b) => a.implied_value - b.implied_value);
@@ -35,6 +37,7 @@ export default async function ValueOverTime({
           {millions(high.implied_value)} in {monthLabel(high.month)}.
         </ActionTitle>
         <form action="/value" method="get" className="flex items-end gap-2">
+          <input type="hidden" name="month" value={series.month} />
           <label className="text-xs uppercase tracking-wider text-muted">
             Cap rate
             <input
@@ -51,7 +54,7 @@ export default async function ValueOverTime({
             Apply
           </Button>
           {cap !== undefined && (
-            <Button href="/value" variant="secondary">
+            <Button href={`/value?month=${series.month}`} variant="secondary">
               Reset
             </Button>
           )}
@@ -83,12 +86,38 @@ export default async function ValueOverTime({
       </section>
 
       <section>
-        <h2 className="mb-1 text-xs font-medium uppercase tracking-[0.14em] text-muted">
-          The reporting month, day by day
-        </h2>
-        <p className="mb-3 text-sm text-muted">
-          Running implied value from {dayStart.date} to {dayEnd.date}, as each day&apos;s revenue variance is added to the bridge.
-        </p>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="mb-1 text-xs font-medium uppercase tracking-[0.14em] text-muted">
+              {monthLabel(series.month)}, day by day
+            </h2>
+            <p className="text-sm text-muted">
+              Running implied value from {dayStart.date} to {dayEnd.date}, as each day&apos;s revenue
+              variance is added to the bridge. Each month starts again from the base value.
+            </p>
+          </div>
+          <form action="/value" method="get" className="flex items-center gap-2">
+            {cap !== undefined && <input type="hidden" name="cap" value={cap} />}
+            <label htmlFor="month" className="sr-only">
+              Month
+            </label>
+            <select
+              id="month"
+              name="month"
+              defaultValue={series.month}
+              className="border border-foreground bg-background px-3 py-2.5 text-sm"
+            >
+              {months.map((m) => (
+                <option key={m.month} value={m.month}>
+                  {monthLabel(m.month)}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" variant="secondary">
+              Show
+            </Button>
+          </form>
+        </div>
         <LineChart
           title="Running implied value by day for the reporting month"
           points={daily.map((d) => ({ label: d.date.slice(5), value: d.implied_value }))}

@@ -16,9 +16,9 @@ export default async function DailyFlash({
 }: {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
-  const { dates } = await getDates();
+  const { dates, default: latest } = await getDates();
   const asked = strParam((await searchParams).date);
-  const date = asked && dates.includes(asked) ? asked : dates[dates.length - 1];
+  const date = asked && dates.includes(asked) ? asked : latest;
   const { snapshot: s, assumptions, source, flash_saved } = await getSnapshot(date);
 
   const tone = s.day_value_impact >= 0 ? "favourable" : "unfavourable";

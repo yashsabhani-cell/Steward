@@ -12,7 +12,8 @@ Collections
 -----------
 hotel                 1 doc   _id "birchwood"   profile + cap_rate + flow_through
 budget                1 doc   _id "2026"        daily budget line + annual USALI P&L
-daily_performance    30 docs  _id "2026-11-01"  one per day; `date` is a real date
+daily_performance   365 docs  _id "2026-11-01"  one per day of 2026; `date` is a real date
+                                         (November from daily_performance.csv, the rest from daily_history.csv)
 monthly_performance  12 docs  _id "2026-01"     one per month; `month` is a real date
 valuation_bridge      1 doc   _id "2026-11"     the worked bridge for the demo month
 daily_snapshots       agent-written, one per hotel per day (schema below)
@@ -91,7 +92,7 @@ def build_documents():
     reporting_month = hotel["reporting_month"]
 
     daily = []
-    for row in read_csv("daily_performance.csv"):
+    for row in read_csv("daily_performance.csv") + read_csv("daily_history.csv"):
         day = row["date"]
         row["_id"] = day
         row["hotel_id"] = HOTEL_ID
