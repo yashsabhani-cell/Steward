@@ -8,7 +8,7 @@ Project brief for Claude Code. Read first, every session. Keep decisions consist
 
 **In scope:** ingest daily performance, compute the scorecard (RevPAR, RGI, variance vs budget, month-to-date), run the valuation bridge, and produce a daily flash plus a live valuation.
 
-**Out of scope:** payments, invoice or fee checks, fraud detection, approvals, CapEx. No real STR/PMS/financial data, ever.
+**Out of scope:** Steward only reads and reports — it moves no money and takes no action on the owner's behalf. Also out: forecasting, hold-vs-sell, and CapEx planning. No real STR/PMS/financial data, ever.
 
 ## The valuation bridge (the core)
 
