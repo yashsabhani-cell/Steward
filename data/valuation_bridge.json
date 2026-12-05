@@ -1,0 +1,13 @@
+{
+  "method": "Daily rooms-revenue variance vs budget, annualized x12, times flow-through, divided by the market cap rate.",
+  "month_rooms_revenue_actual": 486794.0,
+  "month_rooms_revenue_budget": 499500.0,
+  "month_rooms_revenue_variance": -12706.0,
+  "annualized_revenue_variance": -152472.0,
+  "flow_through": 0.6,
+  "noi_impact": -91483.2,
+  "cap_rate": 0.08,
+  "base_value_at_budget": 28925000.0,
+  "value_impact": -1143540.0,
+  "implied_value": 27781460.0
+}
