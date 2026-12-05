@@ -22,6 +22,10 @@ data/                          generated synthetic data (see data/README.md)
 ```bash
 cp .env.example .env         # then fill in your keys
 python3 scripts/generate_data.py   # regenerate the synthetic data
+pip install pymongo                # once
+python3 scripts/seed_mongo.py      # load data/ into MongoDB Atlas (reads MONGODB_URI from .env)
 ```
+
+`scripts/seed_mongo.py` also documents the `daily_snapshots` schema the agent writes to.
 
 All data is synthetic. No real STR, PMS or financial data is used.
