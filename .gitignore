@@ -16,6 +16,11 @@ out/
 dist/
 npm-debug.log*
 
+# Licensed third-party material — never commit (A.CRE model, Cornell course files)
+*.xlsm
+*.xlsx
+reference/
+
 # OS / editor
 .DS_Store
 .idea/
