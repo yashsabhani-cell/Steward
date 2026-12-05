@@ -21,7 +21,8 @@ from steward_core import value_from_noi
 
 from .snapshot import DAILY_FILES, DATA, DEFAULT_ANNUALIZE, HOTEL_ID, ROOT, build_daily_snapshot, _assumptions
 
-LOCAL_FLASHES = ROOT / ".local" / "flashes.json"
+# STEWARD_LOCAL_FLASHES lets tests point the no-Atlas fallback at a scratch file.
+LOCAL_FLASHES = Path(os.environ.get("STEWARD_LOCAL_FLASHES") or ROOT / ".local" / "flashes.json")
 _client = None
 
 

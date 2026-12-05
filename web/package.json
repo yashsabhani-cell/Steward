@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test:tokensand": "node tokensand-check.mjs",
+    "test:tokensand:watch": "node tokensand-check.mjs --watch-workflow",
+    "test": "npm run test:tokensand"
   },
   "dependencies": {
     "next": "16.5.0",
