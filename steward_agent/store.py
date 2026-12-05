@@ -1,0 +1,191 @@
+"""
+Where Steward's data comes from and where the daily flash is saved.
+
+MongoDB Atlas is the store (MONGODB_URI in .env). If it is not configured or
+not reachable, everything falls back to the files in data/, and flashes are
+kept in .local/flashes.json (git-ignored) so the app still works end to end.
+
+Every figure is built by steward_core (through snapshot.py); this module only
+moves documents. `source` in each result says which store answered.
+"""
+
+from __future__ import annotations
+
+import csv
+import json
+import os
+from datetime import datetime
+from pathlib import Path
+
+from steward_core import value_from_noi
+
+from .snapshot import DATA, HOTEL_ID, ROOT, build_daily_snapshot, _assumptions
+
+LOCAL_FLASHES = ROOT / ".local" / "flashes.json"
+_client = None
+
+
+def load_env() -> None:
+    """Read KEY=value lines from .env into os.environ (existing values win)."""
+    env_file = ROOT / ".env"
+    if not env_file.exists():
+        return
+    for line in env_file.read_text().splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+def get_db():
+    """The Mongo database, or None if Atlas is not configured or reachable."""
+    global _client
+    load_env()
+    uri = os.environ.get("MONGODB_URI")
+    if not uri:
+        return None
+    try:
+        from pymongo import MongoClient
+        if _client is None:
+            _client = MongoClient(uri, serverSelectionTimeoutMS=4000)
+            _client.admin.command("ping")
+        return _client[os.environ.get("MONGODB_DB", "steward")]
+    except Exception:
+        _client = None
+        return None
+
+
+def _jsonable(doc: dict) -> dict:
+    out = {}
+    for key, value in doc.items():
+        if isinstance(value, datetime):
+            out[key] = value.date().isoformat() if key in ("date", "month") else value.isoformat()
+        elif isinstance(value, dict):
+            out[key] = _jsonable(value)
+        else:
+            out[key] = value
+    return out
+
+
+def _local_flashes() -> dict:
+    try:
+        return json.loads(LOCAL_FLASHES.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_flash(date: str, flash: str, db=None) -> dict:
+    """
+    Store the agent's flash on the day's daily_snapshots document.
+
+    The numbers are rebuilt by steward_core, so the saved document always
+    reconciles to the bridge; the model only supplies `flash`.
+    Returns {"stored_in": "mongodb" | "local file", "id": ...}.
+    """
+    snap = build_daily_snapshot(date)
+    snap["flash"] = flash
+    db = db if db is not None else get_db()
+    if db is not None:
+        created_at = snap.pop("created_at")
+        doc_id = snap.pop("_id")
+        db.daily_snapshots.update_one(
+            {"_id": doc_id},
+            {"$set": snap, "$setOnInsert": {"created_at": created_at}},
+            upsert=True,
+        )
+        return {"stored_in": "mongodb", "id": doc_id}
+    LOCAL_FLASHES.parent.mkdir(exist_ok=True)
+    flashes = _local_flashes()
+    flashes[date] = flash
+    LOCAL_FLASHES.write_text(json.dumps(flashes, indent=2))
+    return {"stored_in": "local file", "id": snap["_id"]}
+
+
+def _csv_rows(name: str) -> list[dict]:
+    with (DATA / name).open(newline="") as f:
+        return list(csv.DictReader(f))
+
+
+def list_dates(db=None) -> dict:
+    db = db if db is not None else get_db()
+    if db is not None:
+        dates = sorted(d["_id"] for d in db.daily_performance.find({}, {"_id": 1}))
+        if dates:
+            return {"source": "mongodb", "dates": dates}
+    return {"source": "files", "dates": sorted(r["date"] for r in _csv_rows("daily_performance.csv"))}
+
+
+def get_assumptions() -> dict:
+    hotel = json.loads((DATA / "hotel.json").read_text())
+    base_noi, cap, flow = _assumptions(DATA)
+    return {
+        "hotel": {k: hotel[k] for k in ("name", "keys", "segment", "market", "reporting_month")},
+        "base_noi": base_noi,
+        "cap_rate": cap,
+        "flow_through": flow,
+        "annualize": 12,
+    }
+
+
+def get_snapshot(date: str, cap_rate: float | None = None,
+                 flow_through: float | None = None, db=None) -> dict:
+    """
+    The day's snapshot. With the owner's default assumptions, the stored
+    daily_snapshots document is returned if one exists (it carries the agent's
+    flash); otherwise, or with changed assumptions, it is built by steward_core.
+    """
+    overridden = cap_rate is not None or flow_through is not None
+    if overridden:
+        db = None
+    elif db is None:
+        db = get_db()
+    source = "files"
+    snap = None
+    if db is not None:
+        stored = db.daily_snapshots.find_one({"_id": f"{HOTEL_ID}:{date}"})
+        if stored:
+            snap, source = _jsonable(stored), "mongodb"
+    flash_saved = snap is not None
+    if snap is None:
+        snap = _jsonable(build_daily_snapshot(date, cap_rate=cap_rate, flow_through=flow_through))
+        local = _local_flashes().get(date)
+        if local and not overridden:
+            snap["flash"], flash_saved = local, True
+    return {"source": source, "flash_saved": flash_saved and not overridden,
+            "snapshot": snap, "assumptions": get_assumptions()}
+
+
+def get_series(cap_rate: float | None = None, db=None) -> dict:
+    """
+    Trailing-12-month NOI and implied value by month, plus the reporting
+    month's running implied value by day. A changed cap rate re-capitalises
+    through steward_core (value_from_noi for months, the bridge for days).
+    """
+    db = db if db is not None else get_db()
+    rows, source = None, "files"
+    if db is not None:
+        found = [_jsonable(r) for r in db.monthly_performance.find({"hotel_id": HOTEL_ID}).sort("month", 1)]
+        if found:
+            rows, source = found, "mongodb"
+    if rows is None:
+        rows = [{k: _num(v) for k, v in r.items()} for r in _csv_rows("monthly_performance.csv")]
+    cap = cap_rate if cap_rate is not None else get_assumptions()["cap_rate"]
+    months = []
+    for r in rows:
+        value = r["implied_value"] if cap_rate is None else value_from_noi(r["ttm_noi"], cap)
+        months.append({"month": str(r["month"])[:7], "rgi": r["rgi"], "monthly_noi": r["monthly_noi"],
+                       "ttm_noi": r["ttm_noi"], "implied_value": value})
+    daily = []
+    for date in list_dates(db)["dates"]:
+        snap = build_daily_snapshot(date, cap_rate=cap_rate)
+        daily.append({"date": date, "implied_value": snap["bridge"]["implied_value"],
+                      "day_value_impact": snap["day_value_impact"]})
+    return {"source": source, "cap_rate": cap, "months": months, "daily": daily}
+
+
+def _num(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return value

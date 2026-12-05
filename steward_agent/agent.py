@@ -16,6 +16,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import store
 from .snapshot import build_daily_snapshot, HOTEL_ID
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -58,10 +59,15 @@ def build_tools():
     @tool("save_flash", "Save the flash narrative you wrote for a date.",
           {"date": str, "flash": str})
     async def save_flash(args):
-        # In production this updates the daily_snapshots doc in MongoDB.
-        # Here it confirms; Kiki's Mongo layer wires the write.
+        # Updates the day's daily_snapshots document in MongoDB (numbers are
+        # rebuilt by steward_core; only the flash text comes from the model).
+        try:
+            result = store.save_flash(args["date"], args["flash"])
+        except Exception as exc:
+            return {"content": [{"type": "text", "text": f"Could not save flash: {exc}"}],
+                    "is_error": True}
         return {"content": [{"type": "text",
-                             "text": f"Saved flash for {HOTEL_ID}:{args['date']}."}]}
+                             "text": f"Saved flash for {result['id']} in {result['stored_in']}."}]}
 
     return create_sdk_mcp_server(name="steward", version="1.0.0",
                                  tools=[get_daily_snapshot, save_flash])
@@ -70,6 +76,7 @@ def build_tools():
 async def run(date: str):
     from claude_agent_sdk import query, ClaudeAgentOptions
 
+    store.load_env()  # ANTHROPIC_API_KEY and MONGODB_URI from .env
     server = build_tools()
     options = ClaudeAgentOptions(
         system_prompt=SYSTEM_PROMPT,

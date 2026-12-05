@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+/* Steward design system: black on white, light serif headlines, square corners.
+   Excel colour code for financial tables: blue inputs, black formulas,
+   green links, red external, yellow assumptions. */
+:root {
+  --background: #ffffff;
+  --foreground: #000000;
+  --muted: #5c5c5c;
+  --rule: #d9d9d9;
+  --xl-input: #0000ff;
+  --xl-formula: #000000;
+  --xl-link: #007a33;
+  --xl-external: #d00000;
+  --xl-assumption-bg: #ffff99;
+  --unfavourable: #b00020;
+  --favourable: #0b6b2e;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-xl-input: var(--xl-input);
+  --color-xl-link: var(--xl-link);
+  --color-xl-external: var(--xl-external);
+  --color-xl-assumption: var(--xl-assumption-bg);
+  --color-unfavourable: var(--unfavourable);
+  --color-favourable: var(--favourable);
+  --font-sans: var(--font-inter), Helvetica, Arial, sans-serif;
+  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --radius-xs: 0;
+  --radius-sm: 0;
+  --radius-md: 0;
+  --radius-lg: 0;
+  --radius-xl: 0;
+  --radius-2xl: 0;
+  --radius-full: 0;
+}
+
+* {
+  border-radius: 0;
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}

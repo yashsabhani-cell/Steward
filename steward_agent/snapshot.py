@@ -64,16 +64,22 @@ def _implied_value(rows: list[dict], base_noi: float, cap: float, flow: float) -
 
 
 def build_daily_snapshot(date: str, data_dir: Path = DATA,
-                         threshold: float = 250_000.0) -> dict:
+                         threshold: float = 250_000.0,
+                         cap_rate: float | None = None,
+                         flow_through: float | None = None) -> dict:
     """
     Build the daily_snapshots document for one date (YYYY-MM-DD).
     `threshold` flags a day whose change in implied value is material.
+    `cap_rate` and `flow_through` override the hotel's assumptions (the owner
+    changing them on the Valuation Bridge screen); the math is unchanged.
     """
     rows = _daily_rows(data_dir)
     by_date = {r["date"]: r for r in rows}
     if date not in by_date:
         raise ValueError(f"no performance data for {date}")
     base_noi, cap, flow = _assumptions(data_dir)
+    cap = cap_rate if cap_rate is not None else cap
+    flow = flow_through if flow_through is not None else flow
 
     ordered = sorted(rows, key=lambda r: r["date"])
     upto = [r for r in ordered if r["date"] <= date]

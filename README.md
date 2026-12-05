@@ -14,6 +14,9 @@ Built for a finance hackathon. Proprietary — see `LICENSE`.
 steward.md                     project brief (read first)
 scripts/generate_data.py       builds the synthetic hotel + month of data
 data/                          generated synthetic data (see data/README.md)
+steward_core/                  tested scorecard and valuation-bridge math
+steward_agent/                 daily-flash agent, snapshot builder, MongoDB store, JSON API for the UI
+web/                           Next.js + Tailwind app: Daily Flash, Valuation Bridge, Value Over Time
 .env.example                   copy to .env and fill in keys (never commit .env)
 ```
 
