@@ -1,0 +1,25 @@
+{
+  "v": 3,
+  "assetGroups": {},
+  "blobs": {},
+  "createdOnFiles": {
+    "at": "2026-12-05T15:25:00Z",
+    "v": 1
+  },
+  "docs": {
+    "readme": "project/README.md",
+    "sections": []
+  },
+  "groups": [],
+  "lastChange": {
+    "at": "2026-12-05T15:47:00Z",
+    "by": "Yash Sabhani",
+    "note": "Revised palette to real luxury brand references (Four Seasons black/white/serif/square, Mandarin Oriental black-white-gold + celadon, Oberoi warmth). Scoped to day-to-day asset management and added the trust layer: AuthorityMatrix, AuthorityBadge, ActionReceipt, ApprovalRequest.",
+    "via": "Claude chat"
+  },
+  "layout": "files",
+  "libraries": [],
+  "namespace": "Steward",
+  "sections": {},
+  "title": "Steward — Hotel Asset Management Design System"
+}

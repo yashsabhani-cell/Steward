@@ -38,7 +38,7 @@ The model narrates; it never computes figures.
 
 ## Design system
 
-Match exactly: https://claude.ai/code/artifact/ac0e1af5-13c7-42c2-9669-438d26b4f936
+The source is in the repo at `design-system/` (tokens.json, README brand book, components/bundle.css and component previews). Also viewable at https://claude.ai/code/artifact/ac0e1af5-13c7-42c2-9669-438d26b4f936
 Black on white, light serif headlines, square corners; Excel colour code in tables (blue inputs, black formulas, green links, red external, yellow assumptions); answer-first insights with a dollar value impact.
 
 Screens:
