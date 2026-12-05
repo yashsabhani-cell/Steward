@@ -30,10 +30,11 @@ def _daily_rows(data_dir: Path) -> list[dict]:
         return list(csv.DictReader(f))
 
 
-def _assumptions(data_dir: Path) -> tuple[float, float, float]:
+def _assumptions(data_dir: Path) -> tuple[float, float, float, float]:
     hotel = json.loads((data_dir / "hotel.json").read_text())
     pnl = json.loads((data_dir / "budget_pnl.json").read_text())
-    return pnl["net_operating_income"], hotel["cap_rate"], hotel["flow_through"]
+    threshold = hotel.get("escalation_threshold", 82000)
+    return pnl["net_operating_income"], hotel["cap_rate"], hotel["flow_through"], threshold
 
 
 def _driver(row: dict) -> str:
@@ -64,16 +65,20 @@ def _implied_value(rows: list[dict], base_noi: float, cap: float, flow: float) -
 
 
 def build_daily_snapshot(date: str, data_dir: Path = DATA,
-                         threshold: float = 250_000.0) -> dict:
+                         threshold: float | None = None) -> dict:
     """
     Build the daily_snapshots document for one date (YYYY-MM-DD).
-    `threshold` flags a day whose change in implied value is material.
+    `threshold` flags a day whose change in implied value is material. When None,
+    the owner's threshold from hotel.json is used; pass a value to override it
+    (for example, the figure the owner typed in the UI).
     """
     rows = _daily_rows(data_dir)
     by_date = {r["date"]: r for r in rows}
     if date not in by_date:
         raise ValueError(f"no performance data for {date}")
-    base_noi, cap, flow = _assumptions(data_dir)
+    base_noi, cap, flow, owner_threshold = _assumptions(data_dir)
+    if threshold is None:
+        threshold = owner_threshold
 
     ordered = sorted(rows, key=lambda r: r["date"])
     upto = [r for r in ordered if r["date"] <= date]
@@ -118,6 +123,7 @@ def build_daily_snapshot(date: str, data_dir: Path = DATA,
         "day_value_impact": day_value_impact,
         "driver": _driver(by_date[date]),
         "flash": "",  # the agent fills this; fallback below if it does not
+        "threshold": threshold,  # the owner's materiality threshold applied
         "escalated": abs(day_value_impact) >= threshold,
         "created_at": datetime.now(timezone.utc),
     }

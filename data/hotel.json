@@ -6,5 +6,6 @@
   "reporting_month": "2026-11",
   "cap_rate": 0.08,
   "flow_through": 0.6,
+  "escalation_threshold": 82000,
   "note": "Synthetic. USALI structure is an industry standard; all figures are our own."
 }

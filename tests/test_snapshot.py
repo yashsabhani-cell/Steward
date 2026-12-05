@@ -41,6 +41,22 @@ def test_full_month_snapshot_reconciles_to_bridge():
     assert approx(snap["bridge"]["implied_value"], bridge["implied_value"])
 
 
+def test_owner_threshold_can_be_overridden():
+    # A low threshold flags the day; a very high one does not. Same day, owner's choice.
+    low = build_daily_snapshot("2026-11-01", threshold=50_000)
+    high = build_daily_snapshot("2026-11-01", threshold=5_000_000)
+    assert low["threshold"] == 50_000 and high["threshold"] == 5_000_000
+    assert low["escalated"] is True
+    assert high["escalated"] is False
+
+
+def test_default_threshold_comes_from_hotel_json():
+    import json as _json
+    hotel = _json.loads((DATA / "hotel.json").read_text())
+    snap = build_daily_snapshot("2026-11-14")  # no override
+    assert snap["threshold"] == hotel["escalation_threshold"]
+
+
 def test_day_value_impact_first_day_is_vs_base():
     snap = build_daily_snapshot("2026-11-01")
     # first day's change in value is measured from base value

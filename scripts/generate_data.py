@@ -29,6 +29,7 @@ HOTEL = {
     "reporting_month": "2026-11",
     "cap_rate": 0.080,       # market cap rate: NOI -> value
     "flow_through": 0.60,    # share of a revenue change that reaches NOI
+    "escalation_threshold": 82000,  # owner-set: flag a day whose value move exceeds this ($); ~0.25% of value
     "note": "Synthetic. USALI structure is an industry standard; all figures are our own.",
 }
 
