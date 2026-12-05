@@ -1,132 +1,85 @@
 # steward.md
 
-Project instructions for Claude Code. Read this first, every session. Keep every decision consistent with it.
+Project brief for Claude Code. Read first, every session. Keep decisions consistent with it.
 
----
+## What we are building
 
-## 1. What we are building
+**Steward** is an AI asset manager for small hotel owners. Each day it reports how the hotel performed against budget and the competitive set, and shows how that day moved the hotel's estimated value. A small owner usually sees performance monthly and never ties it to what the asset is worth; Steward closes that gap daily.
 
-**Steward** is an AI asset manager for small hotel owners. It turns a hotel's **daily performance into a live read on value**: each day it reports how the hotel performed against budget and the competitive set, and shows how that day moved the hotel's estimated value.
+**In scope:** ingest daily performance, compute the scorecard (RevPAR, RGI, variance vs budget, month-to-date), run the valuation bridge, and produce a daily flash plus a live valuation.
 
-The owner of one hotel usually sees performance monthly, in arrears, and never connects it to what the asset is worth. Steward closes that gap daily.
+**Out of scope:** payments, invoice or fee checks, fraud detection, approvals, CapEx. No real STR/PMS/financial data, ever.
 
-**The trust thread (hackathon theme).** Steward acts on its own in one bounded way: it **publishes the daily flash report and updates the owner's live valuation automatically**, and **escalates to the owner only when a single day moves estimated value past a set threshold** (default: $250,000). Bold enough to run every day unattended; safe enough that a material move always surfaces.
+## The valuation bridge (the core)
 
-**In scope (build this):**
-- Ingest daily performance (occupancy, ADR, RevPAR) and comp-set RevPAR.
-- Compute the daily scorecard: RevPAR, RGI, variance vs budget, month-to-date.
-- Run the **valuation bridge**: daily rooms-revenue variance → annualized → flow-through → NOI impact → value impact at the market cap rate.
-- Produce a daily flash (the headline, the one driver, the value impact) and a live valuation figure.
-- Escalate when a day's value impact crosses the threshold.
-
-**Out of scope (do NOT build):** payments, invoice or management-fee checks, fraud/anomaly detection, an authority matrix with payment tiers, CapEx approvals. Those belonged to an earlier scope and are dropped. No real STR/PMS/financial data, ever.
-
----
-
-## 2. The valuation bridge (the core logic)
-
-This is the heart of the product and the thing judges will probe. It must be deterministic Python, never model arithmetic.
+Deterministic Python, never model arithmetic:
 
 ```
 daily rooms-revenue variance vs budget
-  → month-to-date variance
-  → annualized (× 12)
-  → × flow-through (default 0.60)        = NOI impact
-  → ÷ market cap rate (default 0.080)    = value impact
+  → month-to-date → annualized (× 12)
+  → × flow-through (0.60)       = NOI impact
+  → ÷ cap rate (0.080)          = value impact
 base value (stabilized NOI ÷ cap rate) + value impact = implied value today
 ```
 
-Every figure is produced by a function we can show on screen. Assumptions (flow-through, cap rate) are explicit inputs the owner can see and change.
+Every figure comes from a function we can show on screen. Flow-through and cap rate are visible inputs the owner can change.
 
----
-
-## 3. Architecture
+## Architecture
 
 ```
-Daily performance feed (synthetic CSV) + budget + valuation assumptions
-  → Parser (pandas)            → normalized daily records
-  → Scorecard tools (Python)   → RevPAR, RGI, variances, MTD
-  → Valuation bridge (Python)  → NOI impact, value impact, implied value   ← rules/math in code
-  → Claude agent (Agent SDK)   → writes the daily flash narrative + so-what, decides whether to escalate
-  → MongoDB                    → daily snapshots + the value time series
-  → Next.js + Tailwind UI      → the three screens, in the Steward design system
+daily performance (CSV) + budget + assumptions
+  → parser (pandas) → scorecard tools (Python) → valuation bridge (Python)
+  → Claude agent (Agent SDK): writes the daily flash narrative
+  → MongoDB: daily snapshots + value time series
+  → Next.js + Tailwind UI (Steward design system)
 ```
 
-- **Agent layer:** Claude Agent SDK (Python). Tools are plain Python functions via the SDK's in-process MCP server. The model narrates and judges materiality; it never computes figures.
-- **Front end:** Next.js + Tailwind + shadcn/ui, styled strictly to the Steward design system (section 5).
+The model narrates; it never computes figures.
 
----
+## Design system
 
-## 4. Sponsor tools (prize tracks — use where genuine)
+Match exactly: https://claude.ai/code/artifact/ac0e1af5-13c7-42c2-9669-438d26b4f936
+Black on white, light serif headlines, square corners; Excel colour code in tables (blue inputs, black formulas, green links, red external, yellow assumptions); answer-first insights with a dollar value impact.
 
-- **MongoDB** — store each day's snapshot and the running value time series. Core.
-- **You.com** — pull market context for the cap-rate assumption or comp-set color (optional; add only after the core runs).
-- **Oasis** — the shared human-and-agent workspace where the team and Steward collaborate (team tool, and a track).
-- **Coder** — identical cloud dev environments for both teammates.
-- Not used: Archil. Cognee is optional (memory of performance trend) only if time allows.
+Screens:
+1. **Daily Flash** — today's headline, the one driver, KPI tiles, the day's value impact.
+2. **Valuation Bridge** — a `FinancialTable` walking variance → NOI → value, with assumptions shown.
+3. **Value Over Time** — the running implied-value line for the month.
 
----
+Components: `ActionTitle`, `KpiTile`, `FinancialTable`, `TakeawayBox`, `FindingCard`, `StatusBadge`, `Button`.
 
-## 5. Design system — Steward
+## Data (synthetic only)
 
-Match the published design system exactly:
-https://claude.ai/code/artifact/ac0e1af5-13c7-42c2-9669-438d26b4f936
+`scripts/generate_data.py` builds one 120-key hotel, Nov 2026: `data/daily_performance.csv`, `data/budget.json`, `data/hotel.json`, `data/valuation_bridge.json`. Planted story: strong weekend demand but soft weekend pricing → low RGI → ~$12,700 monthly shortfall → ~$1.14M value impact at the 8% cap rate. Regenerate with `python3 scripts/generate_data.py`.
 
-Black on white, light serif headlines, spaced capital labels, square corners; Excel colour code in financial tables (blue inputs, black formulas, green links, red external, yellow assumptions); Bain-style insight (answer first, one quantified action-title per exhibit, a "so what" box, value impact in dollars).
+## Sponsor tools
 
-Screens for this scope:
-1. **Daily Flash** — today's headline, the one driver, KPI tiles (RevPAR, RGI, occupancy, ADR), and the value impact of the day.
-2. **Valuation Bridge** — the `FinancialTable` walking performance variance → NOI → value, with the assumptions shown.
-3. **Value Over Time** — the running implied-value line for the month, with escalations marked.
+- **MongoDB** — daily snapshots + value time series (core).
+- **You.com** — market context for the cap-rate assumption (optional, after the core runs).
+- **Oasis** — shared team-and-agent workspace. **Coder** — identical dev environments.
+- Not used: Archil, Cognee.
 
-Use design-system components: `ActionTitle`, `KpiTile`, `FinancialTable`, `TakeawayBox`, `FindingCard`, `StatusBadge`, `Button`. (The authority/receipt/approval components are out of scope now; leave them unused.)
+## Rules
 
----
+- No model arithmetic — every figure from a tool.
+- Synthetic data only.
+- Not open source: private repo, proprietary `LICENSE`, secrets in `.env` only (git-ignored).
+- If it is not in scope above, do not build it during the event.
 
-## 6. Data (synthetic only)
+## Team split
 
-`scripts/generate_data.py` produces one illustrative 120-key hotel, one month (Nov 2026):
-- `data/daily_performance.csv` — 30 days of occupancy, ADR, RevPAR, comp RevPAR, RGI, variance.
-- `data/budget.json`, `data/hotel.json` — budget line and valuation assumptions (cap rate, flow-through, base NOI).
-- `data/valuation_bridge.json` — the worked bridge for the month.
+- **Yash** — scorecard tools and the valuation bridge.
+- **Kiki** — the Claude agent, the daily-flash narrative, the three screens, and the MongoDB snapshots.
+- Agree the MongoDB snapshot schema early; both sides use it.
 
-Planted story: strong weekend demand (high comp RevPAR) but the hotel underprices weekends (soft ADR), producing a low weekend RGI, a ~$12,700 monthly rooms-revenue shortfall, and a ~$1.14M hit to value at the 8% cap rate. Regenerate with `python3 scripts/generate_data.py`.
+## Demo (3 min)
 
----
+1. Problem (20s): owners see performance monthly, never tied to value.
+2. Daily Flash (45s): today's headline and the weekend-pricing driver.
+3. The bridge (70s): the RGI gap becomes a ~$1.14M value impact; change the cap rate, watch value move.
+4. Value over time (25s): the month's implied-value line.
+5. Close (20s): "Every independent owner, with a daily, institutional read on what their hotel is worth."
 
-## 7. Hard rules
+## Submission (deadline 4:30 PM ET)
 
-- **No model arithmetic.** Every figure comes from a tool.
-- **Synthetic data only.** No real STR, PMS or financial data in the repo or demo.
-- **Not open source.** Private repo, proprietary `LICENSE`, secrets in `.env` only (never committed), `.gitignore` covers `.env`.
-- **Scope discipline.** If a feature is not in section 1, do not build it during the event.
-- **The math lives in code**, in the valuation bridge, always shown with its assumptions.
-
----
-
-## 8. How we work (two-person team)
-
-- **GitHub private repo is the source of truth** and the submission. Branches + pull requests.
-- **Oasis** for the shared human-and-agent workspace; **Coder** for identical dev environments.
-- Split:
-  - **Yash — the data and valuation path:** the scorecard tools and the valuation bridge (Yash's Oberoi P&L and underwriting background lives here).
-  - **Kiki — the agent and screens:** wire the Claude agent and the daily-flash narrative + escalation, build the three screens, and store snapshots in MongoDB.
-  - Agree the MongoDB daily-snapshot schema early; both sides read and write it.
-
----
-
-## 9. The three-minute demo
-
-1. **Problem (20s):** a small owner sees performance monthly and never ties it to value.
-2. **Daily Flash (40s):** open on today — the headline, the weekend-pricing driver, the KPI tiles.
-3. **The bridge (60s):** show the valuation bridge live — the weekend RGI gap becomes a ~$1.14M value impact. Change the cap rate and watch value move. **Let this land.**
-4. **Value over time + escalation (40s):** the running value line for the month; the day that crossed the threshold and surfaced to the owner automatically.
-5. **Close (20s):** "Every independent owner, with a daily, institutional read on what their hotel is worth — and an agent that flags the days that matter."
-
-## 10. Submission checklist (deadline 4:30 PM ET)
-
-- Private GitHub repo reviewers can access
-- Short demo video with a shareable link
-- Description of what we built and the tools used (name MongoDB, the Agent SDK, and any others)
-- Team names and contact emails
-- Working website link + screenshot (welcome, not required)
+Private GitHub repo reviewers can access · demo video with a shareable link · description naming the tools (MongoDB, Agent SDK) · team names and emails · working link and a screenshot (welcome, not required).
