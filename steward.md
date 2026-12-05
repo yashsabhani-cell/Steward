@@ -4,7 +4,7 @@ Project brief for Claude Code. Read first, every session. Keep decisions consist
 
 ## What we are building
 
-**Steward** is an AI asset manager for small hotel owners. Each day it reports how the hotel performed against budget and the competitive set, and shows how that day moved the hotel's estimated value. A small owner usually sees performance monthly and never ties it to what the asset is worth; Steward closes that gap daily.
+**Steward** is an AI asset manager for small hotel owners. Each day it reports how the hotel performed against budget and shows how that day moved the hotel's estimated value. A small owner usually sees performance monthly and never ties it to what the asset is worth; Steward closes that gap daily.
 
 **In scope:** ingest daily performance, compute the scorecard (RevPAR, RGI, variance vs budget, month-to-date), run the valuation bridge, and produce a daily flash plus a live valuation.
 
