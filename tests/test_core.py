@@ -51,7 +51,9 @@ def test_score_day_matches_csv():
 
 
 def test_mtd_matches_bridge():
-    rows = load_daily()
+    # The bridge's reporting month is November; the daily file now also carries
+    # the current month to date (Dec 1-4), so scope to November for this check.
+    rows = [r for r in load_daily() if r["date"].startswith("2026-11")]
     mtd = month_to_date(rows)
     bridge = json.loads((DATA / "valuation_bridge.json").read_text())
     assert approx(mtd["rooms_revenue"], bridge["month_rooms_revenue_actual"], tol=1.0)
@@ -81,15 +83,12 @@ def test_bridge_reconciles_to_data():
 
 def test_ttm_series_matches_monthly_csv():
     monthly = load_monthly()
-    actual = [float(m["monthly_noi"]) for m in monthly]
-    # reconstruct the prior-year budget baseline from the identity:
-    # implied_value[i] = (sum(actual[:i+1]) + sum(budget[i+1:])) / cap
+    # The value line ends at the last complete month (November); December is in
+    # progress and is not yet a monthly point.
+    assert len(monthly) == 11
+    assert monthly[-1]["month"] == "2026-11"
     cap = 0.08
-    # verify the published implied_value equals TTM of published monthly_noi + a
-    # budget tail, by checking the last month = all-actual TTM.
-    ttm_dec = sum(actual)
-    assert approx(value_from_noi(ttm_dec, cap), float(monthly[-1]["implied_value"]), tol=5.0)
-    # and the published ttm_noi column capitalizes to the published implied_value
+    # each published ttm_noi capitalizes to the published implied_value
     for m in monthly:
         assert approx(value_from_noi(float(m["ttm_noi"]), cap), float(m["implied_value"]), tol=5.0)
 

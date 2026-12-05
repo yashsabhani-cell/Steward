@@ -131,11 +131,19 @@ def day_type(d):
     return "weekday"
 
 
+# Today is 2026-12-05. December is not a complete month, so the dataset ends at
+# the last complete reporting month, November (2026-11-30). Nothing is dated
+# after 2026-12-04.
+LAST_DAY = dt.date(2026, 11, 30)
+REPORTING_MONTH = 11  # November: the reporting month used for the bridge
+
+
 def build_daily():
     keys = HOTEL["keys"]
     d = dt.date(2026, 11, 1)
-    rows, tot_act, tot_bud = [], 0.0, 0.0
-    while d.month == 11:
+    rows = []
+    rm_act, rm_bud = 0.0, 0.0  # reporting-month (November) totals for the bridge
+    while d <= LAST_DAY:
         dt_ = day_type(d)
         a = ACTUAL[dt_]
         sold = round(keys * a["occupancy"])
@@ -152,10 +160,11 @@ def build_daily():
             "comp_revpar": comp, "rgi": round(revpar_a / comp * 100, 1),
             "revpar_var_vs_budget": round(revpar_a - revpar_b, 2),
         })
-        tot_act += rev_a
-        tot_bud += rev_b
+        if d.month == REPORTING_MONTH:
+            rm_act += rev_a
+            rm_bud += rev_b
         d += dt.timedelta(days=1)
-    return rows, round(tot_act, 2), round(tot_bud, 2)
+    return rows, round(rm_act, 2), round(rm_bud, 2)
 
 
 # --- One year of monthly performance (penetration method, A.CRE-style) -----
@@ -222,7 +231,9 @@ def build_monthly(pnl, cap):
             "ttm_noi": round(ttm_noi, 2),
             "implied_value": round(implied_value, 2),
         })
-    return rows
+    # Today is 2026-12-05; December is not yet a complete month, so the value
+    # line ends at November. (TTM math still uses all 12 months internally.)
+    return rows[:11]
 
 
 def main():
